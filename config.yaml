@@ -1,0 +1,297 @@
+# Jobapplier configuration.
+# Edit this file to change what gets discovered and how it's ranked.
+
+sources:
+  companies_xlsx: "../US_100_Visa_Sponsor_Companies_Redesigned.xlsx"
+  companies_seed_json: "resources/companies_seed.json"  # portable fallback when the spreadsheet is absent
+  companies_sheet: null          # null = auto-pick the sheet with the most rows
+  supplemental_companies_csv: "data/atlanta_opt_h1b_companies.csv"
+  profile: "profile/profile.json"
+
+# Role families to search for. `must` terms gate inclusion; `boost` terms
+# raise the score. Titles are matched case-insensitively.
+role_families:
+  swe_newgrad:
+    label: "Software Engineer / SDE-1 / New Grad"
+    weight: 1.08
+    must: ["software engineer", "software development engineer", "sde", "software developer", "application developer"]
+    boost: ["new grad", "new graduate", "university grad", "university graduate", "early career", "entry level", "entry-level", "i ", " i", "sde i", "sde-1", "sde 1", "associate", "graduate", "campus", "2026", "2027"]
+  fullstack_backend:
+    label: "Full-stack / Backend Engineer"
+    weight: 1.0
+    must: ["full stack", "fullstack", "full-stack", "backend", "back end", "back-end", "server", "api engineer", "software engineer", "software developer"]
+    boost: ["node", "express", "fastapi", "java", "python", "react", "typescript", "graphql", "microservice", "distributed", "rest", "api", "founding", "startup", "junior"]
+  platform_cloud:
+    label: "Platform / Cloud Software Engineer"
+    weight: 0.95
+    must: ["platform engineer", "cloud engineer", "infrastructure engineer", "devops engineer", "site reliability engineer", "sre"]
+    boost: ["aws", "lambda", "api gateway", "dynamodb", "s3", "cloudwatch", "docker", "ci/cd", "kubernetes", "monitoring"]
+  ml_ai:
+    label: "ML / AI Engineer"
+    weight: 0.98
+    must: ["machine learning", "ml engineer", "ai engineer", "deep learning", "computer vision", "applied scientist", "mlops", "ai software engineer"]
+    boost: ["tensorflow", "pytorch", "transformers", "inference", "model deployment", "ocr", "nlp", "llm", "vlm"]
+  data_platform:
+    label: "Data Engineer / Analytics Engineer"
+    weight: 0.96
+    must: ["data engineer", "data platform", "data infrastructure", "analytics engineer", "etl developer", "database engineer"]
+    boost: ["sql", "postgresql", "mysql", "mongodb", "etl", "pipeline", "warehouse", "airflow", "spark", "kafka", "dynamodb", "azure"]
+  data_analyst:
+    label: "Data Analyst / BI Analyst"
+    weight: 0.88
+    must: ["data analyst", "business intelligence analyst", "bi analyst", "product analyst", "analytics analyst", "business analyst"]
+    boost: ["sql", "python", "dashboard", "reporting", "metrics", "etl", "tableau", "power bi", "excel", "postgresql", "mysql"]
+
+# Titles that are never a fit regardless of keyword hits.
+title_exclusions:
+  - "principal"
+  - "staff"
+  - "senior"
+  - "sr "
+  - "sr."
+  - "sr-"
+  - "lead "
+  - "architect"
+  - "director"
+  - "manager"
+  - "head of"
+  - "vp "
+  - "vice president"
+  - "intern"
+  - "internship"
+  - "co-op"
+  - "phd"
+  - "sales"
+  - "recruiter"
+  - "marketing"
+  - "hardware engineer"
+  - "mechanical"
+  - "asic"
+  - "rtl"
+  - "verification engineer"
+  - "technician"
+
+# Seniority ceiling: only keep postings asking for 0-4 years.
+max_years_experience: 4
+
+visa_sponsorship:
+  # H-1B sponsorship is advisory; OPT acceptance is the new insertion gate.
+  job_posting_boost: 0.0
+  company_evidence_boost: 0.0
+  no_sponsorship_penalty: 0.0
+
+locations:
+  # Ranked - earlier entries score higher.
+  # Tier 1 is your home metro - edit it to wherever you actually are.
+  preferred:
+    - ["fremont", "san jose", "san francisco", "bay area", "sunnyvale", "santa clara", "mountain view", "palo alto", "cupertino", "menlo park", "redwood city", "oakland", "berkeley"]
+    - ["atlanta", "alpharetta", "sandy springs", "marietta", "georgia"]
+    - ["remote", "anywhere", "work from home", "distributed"]
+    - ["seattle", "bellevue", "redmond", "new york", "jersey city", "austin", "dallas", "houston", "los angeles", "san diego", "irvine", "chicago", "boston", "raleigh"]
+    - ["tempe", "phoenix", "scottsdale", "chandler", "arizona"]
+  # Hard rejects. "Dublin" alone must not read as Dublin, CA when the posting
+  # means Dublin, Ireland - so foreign locations are excluded explicitly.
+  exclude_countries:
+    - "ireland"
+    - "united kingdom"
+    - "uk"
+    - "canada"
+    - "india"
+    - "singapore"
+    - "australia"
+    - "japan"
+    - "germany"
+    - "france"
+    - "netherlands"
+    - "poland"
+    - "romania"
+    - "brazil"
+    - "mexico"
+    - "china"
+    - "taiwan"
+    - "korea"
+    - "israel"
+    - "spain"
+    - "italy"
+    - "sweden"
+    - "switzerland"
+    - "emea"
+    - "apac"
+    - "latam"
+    - "toronto"
+    - "vancouver"
+    - "london"
+    - "berlin"
+    - "bengaluru"
+    - "bangalore"
+    - "hyderabad"
+    - "pune"
+    - "gurgaon"
+    - "tokyo"
+    - "sydney"
+    - "amsterdam"
+    - "paris"
+    - "dublin, ireland"
+
+  # Only US roles - the visa premise makes non-US postings useless here.
+  require_country: ["united states", "usa", "us", "u.s."]
+  allow_unknown_country: false   # user requested USA-only suggestions/applications
+
+scoring:
+  min_score: 0.35                # below this a job never enters the queue
+  weights:
+    title_match: 0.45
+    location: 0.25
+    skill_overlap: 0.20
+    freshness: 0.10
+
+discovery:
+  max_jobs_per_company: 60
+  concurrency: 8
+  timeout_seconds: 30
+  # Search strings handed to query-based portals (Amazon, Microsoft, Workday).
+  search_queries:
+    - "software engineer new grad"
+    - "software engineer i"
+    - "software development engineer i"
+    - "sde i"
+    - "entry level software engineer"
+    - "associate software engineer"
+    - "university graduate software engineer"
+    - "backend software engineer"
+    - "full stack software engineer"
+    - "data engineer"
+    - "entry level data engineer"
+    - "analytics engineer"
+    - "data analyst"
+    - "business intelligence analyst"
+    - "machine learning engineer"
+    - "ai engineer"
+    - "platform engineer"
+    - "cloud engineer"
+    - "junior software engineer"
+    - "software engineer early career"
+    - "software engineer recent graduate"
+    - "new college grad software engineer"
+    - "backend engineer new grad"
+    - "frontend software engineer new grad"
+    - "startup software engineer"
+    - "founding software engineer"
+    - "junior data engineer"
+    - "entry level data analyst"
+    - "junior data analyst"
+    - "business analyst entry level"
+  extra_search_queries:
+    - "atlanta software engineer"
+    - "atlanta data engineer"
+    - "atlanta data analyst"
+    - "atlanta machine learning engineer"
+    - "atlanta cloud engineer"
+    - "atlanta business analyst"
+    - "healthcare software engineer"
+    - "healthcare data analyst"
+    - "health informatics analyst"
+    - "biotech data analyst"
+    - "bioinformatics software engineer"
+    - "fintech software engineer"
+    - "fintech data engineer"
+    - "banking software engineer"
+    - "banking data analyst"
+    - "risk analyst python sql"
+    - "telecom software engineer"
+    - "network software engineer"
+    - "energy software engineer"
+    - "energy data analyst"
+    - "supply chain software engineer"
+    - "logistics data analyst"
+
+external_job_sites:
+  enabled: true
+  max_queries_per_site: 52
+  max_jobs_per_site: 300
+  max_pages_per_query: 3
+  sources:
+    - key: brians_job_search
+      name: "Brian's Job Search"
+      mode: manual
+      search_url: "https://briansjobsearch.com/?job={q}"
+    - key: simplify
+      name: "Simplify"
+      mode: manual
+      search_url: "https://simplify.jobs/jobs?query={q}&location=United%20States"
+      note: "Use Simplify's OPT, STEM OPT, and new-grad filters in the site; verify each posting."
+    - key: handshake
+      name: "Handshake"
+      mode: manual
+      search_url: "https://app.joinhandshake.com/stu/postings?query={q}&locations=United%20States"
+      profile_url: "https://app.joinhandshake.com/profiles/caen4z"
+      note: "Use this signed-in profile, United States location, and OPT/CPT/visa filters after login."
+    - key: froghire
+      name: "FrogHire"
+      mode: manual
+      search_url: "https://www.froghire.ai/international/?q={q}"
+    - key: interstride
+      name: "Interstride"
+      mode: manual
+      search_url: "https://www.interstride.com/jobs/?keyword={q}"
+      note: "Often requires university/account access."
+    - key: optnation
+      name: "OPTnation"
+      mode: scrape
+      search_url: "https://www.optnation.com/job-search?keyword={q}&location=United%20States"
+    - key: united_opt
+      name: "United OPT"
+      mode: manual
+      search_url: "https://www.unitedopt.com/jobs?search={q}"
+      note: "Cloudflare challenge blocks automated scraping from this environment."
+    - key: linkedin
+      name: "LinkedIn Jobs"
+      mode: manual
+      search_url: "https://www.linkedin.com/jobs/search/?keywords={q}&location=United%20States&f_E=2"
+      note: "LinkedIn search is login and anti-bot protected; open the filtered link manually."
+    - key: indeed
+      name: "Indeed"
+      mode: manual
+      search_url: "https://www.indeed.com/jobs?q={q}&l=United%20States&fromage=7"
+      note: "Indeed frequently blocks scraping; open the filtered link manually."
+    - key: hiring_cafe
+      name: "HiringCafe"
+      mode: manual
+      search_url: "https://hiring.cafe/?search={q}&locations=United%20States"
+    - key: jobright
+      name: "Jobright"
+      mode: manual
+      search_url: "https://jobright.ai/jobs/search?query={q}&location=United%20States"
+    - key: wellfound
+      name: "Wellfound"
+      mode: manual
+      search_url: "https://wellfound.com/jobs?q={q}&location=United%20States"
+    - key: dice
+      name: "Dice"
+      mode: scrape
+      search_url: "https://www.dice.com/jobs?q={q}&location=United%20States"
+
+sponsorship_verification:
+  sources:
+    - key: myvisajobs
+      name: "MyVisaJobs"
+      search_url: "https://www.myvisajobs.com/employers/search.aspx?f=1&CompanyName={company}"
+    - key: h1bgrader
+      name: "H1BGrader"
+      search_url: "https://h1bgrader.com/?company={company}"
+
+apply:
+  # "review" = fill everything, park at the final Submit, wait for approval.
+  # Nothing is ever submitted without you clicking approve.
+  mode: review
+  headless: false                # watch the browser work; required for login steps
+  browser_profile: ".browser-profile"
+  slow_mo_ms: 120
+  screenshot_before_submit: true
+  per_job_timeout_seconds: 180
+
+storage:
+  db: "data/applications.db"
+  companies_json: "data/companies.json"
+  jobs_json: "data/jobs.json"
+  screenshots: "data/screenshots"

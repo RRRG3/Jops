@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jobapplier</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c232d; --line:#2a3441;
+    --text:#e6edf3; --dim:#8b949e; --accent:#3b82f6; --ok:#22c55e;
+    --warn:#f59e0b; --err:#ef4444; --radius:10px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+  header{display:flex;align-items:center;gap:16px;padding:14px 22px;
+         border-bottom:1px solid var(--line);background:var(--panel);
+         position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  h1{font-size:16px;margin:0;font-weight:650;letter-spacing:0}
+  .sub{color:var(--dim);font-size:12px}
+  .grow{flex:1}
+  button{font:inherit;border:1px solid var(--line);background:var(--panel2);
+         color:var(--text);padding:8px 16px;border-radius:8px;cursor:pointer;
+         font-weight:550;transition:.12s}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#04140a}
+  button.danger{background:transparent;border-color:var(--err);color:var(--err)}
+  input,select{font:inherit;background:var(--bg);color:var(--text);
+        border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+  input[type=file]{max-width:100%;padding:6px}
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);gap:18px;
+       padding:18px 22px;align-items:start}
+  main>div{min-width:0}
+  @media(max-width:1000px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);
+        border-radius:var(--radius);overflow:hidden}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.7px;
+           color:var(--dim);margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .pad{padding:16px}
+  .setup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+  .setup-grid .full{grid-column:1 / -1}
+  .summary-note{color:var(--dim);font-size:12px;margin-left:auto;font-weight:500}
+  .control label{display:block;color:var(--dim);font-size:11px;font-weight:650;
+                 text-transform:uppercase;letter-spacing:.45px;margin-bottom:5px}
+  .control input,.control select{display:block;width:100%;min-width:0}
+  .checkline{display:flex;align-items:center;gap:8px;color:var(--dim);font-weight:600;
+             min-height:36px}
+  .checkline input{width:auto}
+  @media(max-width:720px){.setup-grid{grid-template-columns:1fr}}
+  details.card{padding:0}
+  details.card summary{list-style:none;cursor:pointer;padding:12px 16px;font-weight:650;
+                       display:flex;align-items:center;gap:10px}
+  details.card summary::-webkit-details-marker{display:none}
+  details.card summary:after{content:"+";margin-left:auto;color:var(--dim)}
+  details.card summary:has(.results-count):after,
+  details.card summary:has(.summary-note):after{margin-left:0}
+  details.card[open] summary{border-bottom:1px solid var(--line)}
+  details.card[open] summary:after{content:"-"}
+  .profile-head{display:grid;grid-template-columns:1.35fr .95fr;gap:14px;padding:16px}
+  @media(max-width:760px){.profile-head{grid-template-columns:1fr}}
+  .name{font-size:21px;font-weight:750;margin:0 0 4px}
+  .headline{color:var(--dim);font-size:13px;margin:0}
+  .profile-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .role-grid{display:none}
+  .metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .metric{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
+  .metric b{display:block;font-size:20px;line-height:1.1}
+  .metric span{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .todo-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .todo{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);
+        padding-top:7px;font-size:12.5px}
+  .todo code{color:var(--warn);white-space:normal;word-break:break-word}
+  .statusline{display:flex;align-items:center;gap:10px;padding:12px 16px;
+              border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
+  .dot.run{background:var(--ok);animation:pulse 1.4s infinite}
+  .dot.wait{background:var(--warn);animation:pulse 1.4s infinite}
+  .dot.err{background:var(--err)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .bar{height:5px;background:var(--panel2);border-radius:99px;overflow:hidden;flex:1;min-width:120px}
+  .bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+  .tally{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;
+        padding:4px 11px;font-size:12px}
+  .chip a{color:var(--text);text-decoration:none}
+  .chip a:hover{color:var(--accent)}
+  .chip b{color:var(--text)}
+  .chip.ok b{color:var(--ok)} .chip.warn b{color:var(--warn)} .chip.err b{color:var(--err)}
+  #log{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
+       max-height:340px;overflow:auto;padding:10px 16px}
+  #log div{padding:1px 0;white-space:pre-wrap;word-break:break-word}
+  .l-info{color:var(--text)} .l-dim{color:var(--dim)} .l-ok{color:var(--ok)}
+  .l-warn{color:var(--warn)} .l-error{color:var(--err)}
+  table{width:100%;border-collapse:collapse}
+  td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+  tr:last-child td{border-bottom:none}
+  td.k{color:var(--dim);width:44%;word-break:break-word}
+  td.v{font-weight:550;word-break:break-word}
+  .flag td.v{color:var(--warn)}
+  .empty{padding:34px 16px;text-align:center;color:var(--dim)}
+  .job-title{font-size:16px;font-weight:650;margin:0 0 4px}
+  .job-meta{color:var(--dim);font-size:12.5px;margin-bottom:12px}
+  .job-meta a{color:var(--accent);text-decoration:none}
+  .resume-note{color:var(--dim);font-size:12px;margin-top:6px}
+  .visa{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;
+        border:1px solid var(--line);border-radius:99px;background:var(--panel2);
+        color:var(--dim);font-size:12px}
+  .visa.offered,.visa.likely{color:var(--ok);border-color:rgba(34,197,94,.45)}
+  .visa.not_offered{color:var(--warn);border-color:rgba(245,158,11,.5)}
+  .warnbox{background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.35);
+           border-radius:8px;padding:10px 12px;margin:12px 0;font-size:12.5px;color:var(--warn)}
+  .source-list{display:flex;flex-direction:column;gap:8px}
+  .source-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;
+              padding:9px 0;border-bottom:1px solid var(--line)}
+  .source-row:last-child{border-bottom:none;padding-bottom:0}
+  .source-row a{color:var(--text);text-decoration:none;font-weight:600}
+  .source-row a:hover{color:var(--accent)}
+  .source-row small{display:block;color:var(--dim);font-size:11.5px;margin-top:1px}
+  .source-mode{border:1px solid var(--line);border-radius:99px;padding:2px 8px;
+               color:var(--dim);font-size:11px;white-space:nowrap}
+  .source-mode.scrape{color:var(--ok);border-color:rgba(34,197,94,.45)}
+  .results-head{display:flex;align-items:center;gap:10px;justify-content:space-between;
+                padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .results-head h2{border:0;padding:0}
+  .results-count{color:var(--dim);font-size:12px;margin-left:auto}
+  .results-controls{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(0,1fr);
+                    gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .results-controls>div{min-width:0}
+  .results-controls label{display:block;color:var(--dim);font-size:11px;font-weight:650;
+                          text-transform:uppercase;letter-spacing:.45px;margin-bottom:5px}
+  .results-controls input,.results-controls select{display:block;width:100%;min-width:0;max-width:100%}
+  .board-update{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;
+                border-bottom:1px solid var(--line);color:var(--dim);font-size:12.5px}
+  .board-update b{color:var(--ok);font-weight:650}
+  .board-update span{border:1px solid rgba(34,197,94,.45);border-radius:99px;
+                     color:var(--ok);padding:2px 8px;background:rgba(34,197,94,.07)}
+  .workbooks{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px;border-bottom:1px solid var(--line)}
+  .workbooks a{color:var(--text);text-decoration:none;border:1px solid var(--line);
+               border-radius:8px;padding:5px 9px;font-size:12px;background:var(--panel2)}
+  .workbooks a:hover{border-color:var(--accent);color:var(--accent)}
+  #workbookDialog{width:min(1100px,94vw);max-height:88vh;box-sizing:border-box;background:var(--panel,#161c22);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0}
+  #workbookDialog::backdrop{background:rgba(0,0,0,.65)}
+  .workbook-head,.workbook-tools,.workbook-footer{display:flex;align-items:center;gap:12px;padding:14px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+  .workbook-head h2{margin:0;padding:0;border:0;flex:1;font-size:18px}
+  .workbook-head button{font-size:22px;width:36px;height:36px;padding:0;flex-shrink:0}
+  .workbook-tools input{flex:1;min-width:160px}
+  .workbook-tools a{color:var(--accent);white-space:nowrap}
+  .workbook-table-wrap{overflow:auto;max-height:55vh}
+  #workbookTable{width:100%;border-collapse:collapse;font-size:13px}
+  #workbookTable th,#workbookTable td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);min-width:130px;max-width:420px;overflow-wrap:anywhere;vertical-align:top}
+  #workbookTable th{position:sticky;top:0;background:var(--panel,#161c22);white-space:nowrap}
+  #workbookTable .workbook-primary{min-width:260px}
+  #workbookTable a{color:var(--accent)}
+  .job-fit{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .job-fit summary{cursor:pointer;font-size:14px;padding:4px 0}
+  .job-fit p{margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+  .progress-form{display:grid;gap:10px;margin-top:8px}
+  .progress-form label{display:grid;gap:4px}
+  .progress-form textarea{width:100%;min-height:70px;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);padding:8px;font:inherit;resize:vertical}
+  .job-tools{display:flex;flex-direction:column;gap:10px;align-items:flex-start;min-width:110px}
+  .freshness{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .freshness-options{display:flex;gap:16px;padding:10px 16px;flex-wrap:wrap}
+  .freshness-options label{display:flex;align-items:center;gap:6px}
+  @media(max-width:600px){.job-row{grid-template-columns:1fr}.job-tools{flex-direction:row;flex-wrap:wrap}}
+  .workbook-footer{justify-content:space-between;border-bottom:0}
+  .job-list{max-height:480px;overflow:auto}
+  .job-row{display:grid;grid-template-columns:1fr auto;gap:12px;padding:12px 16px;
+           border-bottom:1px solid var(--line)}
+  .job-row:last-child{border-bottom:0}
+  .job-row a{color:var(--text);text-decoration:none;font-weight:650}
+  .job-row a:hover{color:var(--accent)}
+  .job-line{color:var(--dim);font-size:12.5px;margin-top:3px}
+  .job-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .pill{border:1px solid var(--line);border-radius:99px;padding:2px 7px;
+        color:var(--dim);font-size:11.5px;white-space:nowrap}
+  .pill.status-queued{color:var(--ok);border-color:rgba(34,197,94,.45)}
+  .pill.status-filled{color:var(--accent);border-color:rgba(59,130,246,.55)}
+  .pill.status-failed{color:var(--err);border-color:rgba(239,68,68,.5)}
+  .pill.status-skipped,.pill.status-stale{color:var(--warn);border-color:rgba(245,158,11,.5)}
+  @media(max-width:720px){
+    .results-controls{grid-template-columns:1fr}
+    .job-row{grid-template-columns:1fr}
+  }
+  .resume-controls{display:grid;grid-template-columns:1fr;gap:8px}
+  .resume-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;
+              padding:9px 0;border-top:1px solid var(--line)}
+  .resume-row:first-child{border-top:0}
+  .resume-row b{display:block;font-size:13px}
+  .resume-row small{display:block;color:var(--dim);font-size:11.5px;word-break:break-word}
+  .resume-row button{padding:5px 9px;font-size:12px}
+  .actions{display:flex;gap:10px;padding:14px 16px;border-top:1px solid var(--line)}
+  .actions button{flex:1;padding:11px}
+  .note{color:var(--dim);font-size:11.5px;padding:0 16px 14px}
+  a.shot{color:var(--accent);font-size:12px;text-decoration:none}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Jobapplier</h1>
+  <span class="sub">SWE, SDE-1, data, analytics, AI · US roles · visa-aware</span>
+  <span class="grow"></span>
+  <button id="start" class="primary">Start</button>
+  <button id="stop" class="danger" disabled>Stop</button>
+</header>
+
+<main>
+  <div style="display:flex;flex-direction:column;gap:18px">
+
+    <details class="card">
+      <summary>
+        <span>Run Options</span>
+        <span class="summary-note" id="runSummary">All roles · auto resume · 3 jobs/company</span>
+      </summary>
+      <div class="setup-grid">
+        <div class="control full">
+          <label for="role">Job type</label>
+          <select id="role">
+            <option value="">All role types</option>
+          </select>
+        </div>
+        <div class="control full">
+          <label for="resume">Resume to use</label>
+          <select id="resume">
+            <option value="auto" selected>Auto by job type</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="company">Only this company</label>
+          <input id="company" placeholder="All companies">
+        </div>
+        <div class="control">
+          <label for="perco">Jobs per company</label>
+          <select id="perco">
+            <option value="1">1 job per company</option>
+            <option value="3" selected>3 jobs per company</option>
+            <option value="5">5 jobs per company</option>
+          </select>
+        </div>
+        <label class="checkline">
+          <input type="checkbox" id="dry"> Dry run only
+        </label>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>Profile Summary</summary>
+      <div class="profile-head">
+        <div>
+          <p class="name" id="applicantName">Applicant</p>
+          <p class="headline" id="headline"></p>
+          <div class="profile-meta" id="profileMeta"></div>
+          <div class="role-grid" id="roleGrid"></div>
+        </div>
+        <div>
+          <div class="metric-grid">
+            <div class="metric"><b id="activeMatches">0</b><span>queued jobs</span></div>
+            <div class="metric"><b id="likelySponsors">0</b><span>likely sponsors</span></div>
+            <div class="metric"><b id="resumeCount">0</b><span>resumes</span></div>
+            <div class="metric"><b id="missingCount">0</b><span>missing info</span></div>
+          </div>
+          <div class="todo-list" id="todoList"></div>
+        </div>
+      </div>
+    </details>
+
+    <section class="card">
+      <div class="statusline">
+        <span class="dot" id="dot"></span>
+        <b id="phase">Idle</b>
+        <span class="sub" id="current"></span>
+        <div class="bar"><i id="bar"></i></div>
+        <span class="sub" id="progress">0 / 0</span>
+      </div>
+      <div class="tally" id="tally"></div>
+    </section>
+
+    <details class="card" open>
+      <summary>
+        <span>Saved Companies & Jobs</span>
+        <span class="results-count" id="jobsSummary">Loading saved jobs...</span>
+      </summary>
+      <div class="results-controls">
+        <div>
+          <label for="jobsSearch">Search</label>
+          <input id="jobsSearch" placeholder="Company, role, city">
+        </div>
+        <div>
+          <label for="jobsStatus">Status</label>
+          <select id="jobsStatus">
+            <option value="all">All saved</option>
+            <option value="queued" selected>Ready to apply</option>
+            <option value="filled">Filled</option>
+            <option value="skipped">Skipped</option>
+            <option value="failed">Failed</option>
+            <option value="stale">Stale</option>
+          </select>
+        </div>
+        <div>
+          <label for="jobsSector">Sector</label>
+          <select id="jobsSector">
+            <option value="all">All sectors</option>
+          </select>
+        </div>
+      </div>
+      <div class="board-update">
+        <span>Daily refresh active</span>
+        <b>New roles are added to this board once per day.</b>
+        <em>Applications are not submitted automatically.</em>
+      </div>
+      <div class="workbooks" id="workbooks"></div>
+      <div class="freshness-options">
+        <label><input type="checkbox" id="newJobsOnly">New since last visit</label>
+        <label><input type="checkbox" id="showClosedJobs">Show closed / stale jobs</label>
+        <label>Application stage <select id="applicationStageFilter"><option value="all">All stages</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option></select></label>
+      </div>
+      <div class="job-list" id="jobsList">
+        <div class="empty">Loading saved jobs...</div>
+      </div>
+    </details>
+
+    <section class="card" id="pendingCard">
+      <h2>Review Application</h2>
+      <div class="empty" id="pendingEmpty">
+        No application waiting.
+      </div>
+      <div id="pendingBody" style="display:none">
+        <div class="pad" style="padding-bottom:0">
+          <p class="job-title" id="pTitle"></p>
+          <div class="job-meta" id="pMeta"></div>
+          <div id="pWarn"></div>
+        </div>
+        <table id="pFields"></table>
+        <div class="actions">
+          <button class="ok" id="submitBtn">Submit application</button>
+          <button id="skipBtn">Skip</button>
+        </div>
+        <div class="note" id="pNote"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:18px">
+    <details class="card">
+      <summary>Activity</summary>
+      <div id="log"><div class="l-dim">Waiting to start…</div></div>
+    </details>
+
+    <details class="card">
+      <summary>Manage Resumes</summary>
+      <div class="pad">
+        <div class="resume-controls">
+          <label class="sub" for="uploadRole">Use this resume for</label>
+          <select id="uploadRole" title="Assign uploaded resume to a role type">
+            <option value="custom">Custom resume</option>
+          </select>
+          <label class="sub" for="resumeLabel">Display name</label>
+          <input id="resumeLabel" placeholder="resume label" title="Name shown in the dropdown">
+          <label class="sub" for="resumeFile">Resume PDF</label>
+          <input id="resumeFile" type="file" accept="application/pdf">
+          <button id="uploadResume">Add / replace resume</button>
+        </div>
+        <div class="resume-list" id="resumeList" style="margin-top:12px"></div>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>Job Sources</summary>
+      <div class="pad">
+        <div class="tally" id="sourceSummary" style="padding:0 0 10px"></div>
+        <div class="source-list" id="sourceList"></div>
+      </div>
+    </details>
+  </div>
+</main>
+
+<dialog id="workbookDialog" aria-labelledby="workbookTitle">
+  <div class="workbook-head"><h2 id="workbookTitle">Job list</h2><button id="workbookClose" aria-label="Close list" title="Close list">&times;</button></div>
+  <div class="workbook-tools">
+    <input id="workbookSearch" type="search" placeholder="Search this list" aria-label="Search this list">
+    <a id="workbookDownload" download>Download Excel (.xlsx)</a>
+  </div>
+  <div id="workbookMessage" class="empty" role="status"></div>
+  <div class="workbook-table-wrap"><table id="workbookTable"></table></div>
+  <div class="workbook-footer"><span id="workbookCount" aria-live="polite"></span><div><button id="workbookPrev" aria-label="Previous page" title="Previous page">&larr;</button> <button id="workbookNext" aria-label="Next page" title="Next page">&rarr;</button></div></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+let pendingKey = null, logLen = 0, busy = false, sourcesLoaded = false, controlsLoaded = false;
+let jobsRefreshAt = 0, workbooksLoaded = false, sectorsLoaded = false;
+
+const PHASES = {
+  idle:'Idle', resolving:'Resolving portals', company:'Working',
+  awaiting:'Waiting on you', done:'Finished', error:'Error'
+};
+
+const SECTORS = [
+  'Big Tech, Media, and Anchor Employers',
+  'IT Services, Consulting, and Staffing',
+  'Fintech, Finance, and Banking',
+  'Healthcare, Biotech, and Life Sciences',
+  'Supply Chain, Logistics, and Operations Tech',
+  'Media, Telecom, Energy, and Fast-Growing Startups',
+];
+
+const ROLE_LABELS = {
+  swe_newgrad: 'SWE / SDE-1',
+  fullstack_backend: 'Full-stack / Backend',
+  platform_cloud: 'Platform / Cloud',
+  ml_ai: 'ML / AI',
+  data_platform: 'Data Engineer',
+  data_analyst: 'Data Analyst',
+};
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    let detail = r.statusText;
+    try { detail = (await r.json()).detail || detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  return r.json();
+}
+
+function renderTally(t, counts) {
+  const items = [
+    ['companies', t.companies_done, ''],
+    ['found', t.jobs_found, ''],
+    ['filled', t.filled, ''],
+    ['submitted', t.submitted, 'ok'],
+    ['skipped', t.skipped, ''],
+    ['needs login', t.needs_login, 'warn'],
+    ['failed', t.failed, 'err'],
+  ];
+  $('tally').innerHTML = items
+    .map(([k, v, cls]) => `<span class="chip ${v ? cls : ''}">${k} <b>${v || 0}</b></span>`)
+    .join('');
+}
+
+function prettyPath(path) {
+  const names = {
+    'address.street': 'Street address',
+    'address.postal_code': 'ZIP code',
+    'work_authorization.status': 'Current work authorization status',
+    'work_authorization.authorized_to_work_us': 'Authorized to work in the US',
+    'work_authorization.visa_type': 'Current visa type',
+    'work_authorization.ead_approved': 'EAD approved',
+    'work_authorization.ead_start': 'EAD start date',
+    'work_authorization.ead_end': 'EAD end date',
+    'work_authorization.citizenship': 'Citizenship',
+    'preferences.earliest_start_date': 'Earliest start date',
+    'preferences.desired_salary_number': 'Desired salary number',
+    'screening_defaults.drivers_license': 'Driver license answer',
+  };
+  return names[path] || path;
+}
+
+function selectedText(id) {
+  const el = $(id);
+  return el && el.selectedOptions && el.selectedOptions[0]
+    ? el.selectedOptions[0].textContent
+    : '';
+}
+
+function updateRunSummary() {
+  const role = selectedText('role') || 'All role types';
+  const resume = selectedText('resume') || 'Auto by job type';
+  const company = $('company').value.trim();
+  const limit = selectedText('perco') || '3 jobs per company';
+  const pieces = [
+    role === 'All role types' ? 'All roles' : role,
+    resume,
+    company ? company : limit,
+  ];
+  if ($('dry').checked) pieces.push('dry run');
+  $('runSummary').textContent = pieces.join(' · ');
+}
+
+function renderRunControls(profile) {
+  if (controlsLoaded || !profile) return;
+  const families = profile.role_families || [];
+  const currentRole = $('role').value || '';
+  $('role').innerHTML = '<option value="">All role types</option>' + families
+    .map(r => `<option value="${esc(r.key)}">${esc(r.label)}</option>`)
+    .join('');
+  $('role').value = families.some(r => r.key === currentRole) ? currentRole : '';
+
+  $('uploadRole').innerHTML =
+    '<option value="custom">Custom resume</option>' +
+    '<option value="default">Default resume</option>' +
+    families.map(r => `<option value="${esc(r.key)}">${esc(r.label)}</option>`).join('');
+
+  const currentResume = $('resume').value || 'auto';
+  $('resume').innerHTML = profile.resumes.map(r => {
+    const suffix = r.exists ? '' : ' (missing file)';
+    return `<option value="${esc(r.key)}"${r.exists ? '' : ' disabled'}>${esc(r.label + suffix)}</option>`;
+  }).join('');
+  $('resume').value = profile.resumes.some(r => r.key === currentResume && r.exists) ? currentResume : 'auto';
+  controlsLoaded = true;
+  updateRunSummary();
+}
+
+function renderResumeList(profile) {
+  const rows = (profile && profile.resumes || []).filter(r => r.key !== 'auto');
+  $('resumeList').innerHTML = rows.map(r => {
+    const status = r.exists ? r.filename : `${r.filename || 'missing file'} · missing`;
+    const remove = r.removable
+      ? `<button class="danger" data-remove-resume="${esc(r.key)}">Remove</button>`
+      : '<span class="sub">locked</span>';
+    return `<div class="resume-row">
+      <div>
+        <b>${esc(r.label)}</b>
+        <small>${esc(status)}</small>
+      </div>
+      ${remove}
+    </div>`;
+  }).join('');
+}
+
+function renderProfile(profile, counts, visaCounts) {
+  if (!profile) return;
+  renderRunControls(profile);
+  renderResumeList(profile);
+  $('applicantName').textContent = profile.name || 'Applicant';
+  $('headline').textContent = profile.headline || '';
+  const meta = [
+    profile.location,
+    profile.education ? `${profile.education}${profile.graduation ? ' · Aug 2026' : ''}` : '',
+    profile.email,
+  ].filter(Boolean).map(text => ({text}));
+  const links = profile.links || {};
+  for (const [name, url] of Object.entries(links)) {
+    if (['linkedin', 'github', 'handshake'].includes(name) && url) {
+      meta.push({text: name, url});
+    }
+  }
+  $('profileMeta').innerHTML = meta.map(x => {
+    const body = x.url
+      ? `<a href="${esc(x.url)}" target="_blank" rel="noreferrer">${esc(x.text)}</a>`
+      : esc(x.text);
+    return `<span class="chip">${body}</span>`;
+  }).join('');
+  $('roleGrid').innerHTML = (profile.roles || [])
+    .slice(0, 10)
+    .map(x => `<span class="chip">${esc(x)}</span>`)
+    .join('');
+
+  const queued = (counts && counts.queued) || 0;
+  const likely = ((visaCounts && visaCounts.offered) || 0) + ((visaCounts && visaCounts.likely) || 0);
+  $('activeMatches').textContent = queued;
+  $('likelySponsors').textContent = likely;
+  $('resumeCount').textContent = profile.resume_count || 0;
+  $('missingCount').textContent = profile.missing_count || 0;
+  const missing = profile.missing || [];
+  $('todoList').innerHTML = missing.length
+    ? missing.slice(0, 8).map(p => `<div class="todo"><span>${esc(prettyPath(p))}</span><code>${esc(p)}</code></div>`).join('')
+    : '<div class="todo"><span>Profile complete for real submit</span><code>ready</code></div>';
+}
+
+function renderSources(data) {
+  const sources = data.sources || [];
+  const scraped = sources.filter(s => s.mode === 'scrape').length;
+  const manual = sources.length - scraped;
+  $('sourceSummary').innerHTML = [
+    ['total boards', sources.length, ''],
+    ['scraped', scraped, 'ok'],
+    ['filtered links', manual, 'warn'],
+    ['visa checks', (data.verification || []).length, ''],
+  ].map(([k, v, cls]) => `<span class="chip ${cls}">${k} <b>${v}</b></span>`).join('');
+
+  const firstLinks = {};
+  for (const link of data.links || []) {
+    if (!firstLinks[link.key]) firstLinks[link.key] = link;
+  }
+  $('sourceList').innerHTML = sources.map(src => {
+    const link = firstLinks[src.key] || {};
+    const note = src.note || link.note || (src.mode === 'scrape'
+      ? 'public postings are pulled into the queue'
+      : 'opens a filtered search for manual review');
+    const href = link.url || '#';
+    const profileLink = src.profile_url
+      ? `<small><a href="${esc(src.profile_url)}" target="_blank" rel="noreferrer">open saved profile</a></small>`
+      : '';
+    return `<div class="source-row">
+      <div>
+        <a href="${esc(href)}" target="_blank" rel="noreferrer">${esc(src.name)}</a>
+        <small>${esc(note)}</small>
+        ${profileLink}
+      </div>
+      <span class="source-mode ${esc(src.mode)}">${src.mode === 'scrape' ? 'scraped' : 'link'}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderWorkbookLinks(items) {
+  const available = (items || []).filter(x => x.available);
+  $('workbooks').innerHTML = available.length
+    ? available.map(x => `<button type="button" data-workbook="${esc(x.filename)}">${esc(x.label)}</button>`).join('')
+    : '<span class="sub">Excel files will appear here after the next refresh.</span>';
+}
+
+let workbookData = null, workbookPage = 0, workbookRequest = 0;
+const workbookPageSize = 50;
+function safeWorkbookUrl(value) {
+  try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) ? url.href : ''; }
+  catch { return ''; }
+}
+function renderWorkbookRows() {
+  if (!workbookData) return;
+  const query = $('workbookSearch').value.trim().toLowerCase();
+  const rows = workbookData.rows.filter(row => Object.values(row.values).some(value => String(value).toLowerCase().includes(query)));
+  workbookPage = Math.max(0, Math.min(workbookPage, Math.ceil(rows.length / workbookPageSize) - 1));
+  const start = workbookPage * workbookPageSize;
+  const visibleColumns = ['company', 'title', 'query', 'location', 'visa_sponsorship', 'status', 'sector_group', 'portal', 'sponsorship_evidence', 'notes'];
+  const columns = visibleColumns.filter(key => workbookData.columns.includes(key));
+  const columnLabels = {company:'Company', title:'Job role', query:'Search', location:'Location', visa_sponsorship:'Sponsorship', status:'Status', sector_group:'Sector', portal:'Careers website', sponsorship_evidence:'Sponsorship evidence', notes:'Notes'};
+  const labelColumn = columns.includes('title') ? 'title' : columns.includes('query') ? 'query' : 'company';
+  $('workbookTable').innerHTML = rows.length ? '<thead><tr>' + columns.map(key => `<th scope="col">${esc(columnLabels[key])}</th>`).join('') + '</tr></thead><tbody>' + rows.slice(start, start + workbookPageSize).map(row => '<tr>' + columns.map(key => {
+    const value = row.values[key] || '';
+    const url = safeWorkbookUrl(key === labelColumn ? row.url : value);
+    return `<td${key === labelColumn ? ' class="workbook-primary"' : ''}>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(value || 'Open role')}</a>` : esc(value)}</td>`;
+  }).join('') + '</tr>').join('') + '</tbody>' : '';
+  $('workbookMessage').textContent = rows.length ? '' : 'No records match this search.';
+  $('workbookMessage').hidden = rows.length > 0;
+  $('workbookCount').textContent = rows.length ? `${start + 1}-${Math.min(start + workbookPageSize, rows.length)} of ${rows.length} records` : '0 records';
+  $('workbookPrev').disabled = workbookPage === 0;
+  $('workbookNext').disabled = start + workbookPageSize >= rows.length;
+  $('workbookTable').parentElement.scrollTop = 0;
+}
+async function openWorkbook(filename, label) {
+  const request = ++workbookRequest;
+  workbookData = null; workbookPage = 0;
+  $('workbookTitle').textContent = label;
+  $('workbookSearch').value = '';
+  $('workbookTable').innerHTML = '';
+  $('workbookCount').textContent = '';
+  $('workbookPrev').disabled = $('workbookNext').disabled = true;
+  $('workbookDownload').href = '/api/workbook/' + encodeURIComponent(filename);
+  $('workbookMessage').hidden = false;
+  $('workbookMessage').textContent = 'Loading list...';
+  if (!$('workbookDialog').open) $('workbookDialog').showModal();
+  try {
+    const data = await api('/api/workbook/' + encodeURIComponent(filename) + '/rows');
+    if (request !== workbookRequest) return;
+    workbookData = data;
+    renderWorkbookRows();
+  } catch (error) {
+    if (request !== workbookRequest) return;
+    $('workbookMessage').textContent = 'Could not load this list. Close it and try again. You can still download the Excel file.';
+  }
+}
+$('workbooks').addEventListener('click', event => {
+  const button = event.target.closest('button[data-workbook]');
+  if (button) openWorkbook(button.dataset.workbook, button.textContent);
+});
+$('workbookClose').onclick = () => $('workbookDialog').close();
+$('workbookSearch').oninput = () => { workbookPage = 0; renderWorkbookRows(); };
+$('workbookPrev').onclick = () => { workbookPage--; renderWorkbookRows(); };
+$('workbookNext').onclick = () => { workbookPage++; renderWorkbookRows(); };
+
+function visaLabel(value) {
+  return {
+    offered: 'Posting mentions sponsorship',
+    likely: 'Company sponsorship history',
+    not_offered: 'Posting says no sponsorship',
+    unknown: 'Sponsorship unknown',
+  }[value || 'unknown'] || 'visa unknown';
+}
+
+function statusLabel(value) {
+  return String(value || 'queued').replace(/_/g, ' ');
+}
+
+function renderSectorOptions() {
+  if (sectorsLoaded) return;
+  $('jobsSector').innerHTML = '<option value="all">All sectors</option>' +
+    SECTORS.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  sectorsLoaded = true;
+}
+
+let previousVisit = '';
+try {
+  previousVisit = localStorage.getItem('jobBoardLastVisit') || '';
+  localStorage.setItem('jobBoardLastVisit', new Date().toISOString());
+} catch {}
+if (!previousVisit) {
+  $('newJobsOnly').disabled = true;
+  $('newJobsOnly').parentElement.title = 'Available after your next visit to the dashboard';
+}
+function displayDate(value) {
+  if (!value) return 'Unknown';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+}
+function renderJobs(rows) {
+  rows = rows.filter(job => ($('showClosedJobs').checked || (job.availability !== 'closed' && job.status !== 'stale')) &&
+    ($('applicationStageFilter').value === 'all' || job.application_stage === $('applicationStageFilter').value) &&
+    (!$('newJobsOnly').checked || (previousVisit && Date.parse(job.discovered_at) > Date.parse(previousVisit))));
+  const companyCount = new Set(rows.map(x => x.company).filter(Boolean)).size;
+  $('jobsSummary').textContent = `${rows.length} roles from ${companyCount} companies`;
+  if (!rows.length) {
+    $('jobsList').innerHTML = '<div class="empty">No saved jobs match these filters.</div>';
+    return;
+  }
+  $('jobsList').innerHTML = rows.map(job => {
+    const visa = job.visa_sponsorship || 'unknown';
+    const role = ROLE_LABELS[job.role_family] || '';
+    const sector = job.sector || 'Other';
+    return `<div class="job-row">
+      <div>
+        <a href="${esc(job.url)}" target="_blank" rel="noreferrer">${esc(job.company)} - ${esc(job.title)}</a>
+        <div class="job-line">${esc(job.location || 'Location not listed')} · <span title="Sorting score, not a probability of selection">Ranking score ${Number(job.score || 0).toFixed(2)}</span></div>
+        <div class="job-tags">
+          <span class="pill status-${esc(job.status)}">${esc(statusLabel(job.status))}</span>
+          <span class="visa ${esc(visa)}" title="${esc(job.visa_notes || '')}">${esc(visaLabel(visa))}</span>
+          ${role ? `<span class="pill">${esc(role)}</span>` : ''}
+          <span class="pill">${esc(sector)}</span>
+          ${previousVisit && Date.parse(job.discovered_at) > Date.parse(previousVisit) ? '<span class="pill">New since last visit</span>' : ''}
+        </div>
+        <div class="freshness">Posted: ${esc(displayDate(job.posted_at))} · First found: ${esc(displayDate(job.discovered_at))}<br>
+          Last seen in discovery: ${esc(displayDate(job.last_seen_at))} · Link checked: ${esc(displayDate(job.last_checked_at))}
+          <br>${esc(job.availability_note || 'Link not checked yet.')}</div>
+        ${(job.eligibility_notes || []).map(note => `<p class="warnbox">${esc(note)}</p>`).join('')}
+        <details class="job-fit" data-job="${esc(job.key)}"><summary>Why this matches &amp; resume choice</summary><div class="fit-content"></div></details>
+        <details class="job-progress"><summary>Application: ${esc(statusLabel(job.application_stage))}${job.followup_at ? ` · Follow up ${esc(job.followup_at)}` : ''}</summary>
+          <form class="progress-form" data-progress-job="${esc(job.key)}">
+            <label>Stage<select name="stage">${['saved','applied','interview','offer','rejected'].map(stage => `<option value="${stage}" ${stage === job.application_stage ? 'selected' : ''}>${stage[0].toUpperCase()+stage.slice(1)}</option>`).join('')}</select></label>
+            <label>Notes<textarea name="notes" maxlength="10000">${esc(job.application_notes || '')}</textarea></label>
+            <label>Follow-up date<input name="followup" type="date" value="${esc(job.followup_at || '')}"></label>
+            <span>First application-stage update: ${esc(displayDate(job.applied_at))}</span>
+            <button type="submit">Save progress</button><span role="status"></span>
+          </form>
+        </details>
+      </div>
+      <div class="job-tools">
+        <button data-check-job="${esc(job.key)}" data-job-url="${esc(job.url)}">Check listing</button><span role="status"></span></div>
+    </div>`;
+  }).join('');
+}
+
+async function loadJobs(force) {
+  if (document.querySelector('.job-fit[open], .job-progress[open]')) return;
+  const now = Date.now();
+  if (!force && now < jobsRefreshAt) return;
+  jobsRefreshAt = now + 8000;
+  renderSectorOptions();
+  const params = new URLSearchParams({
+    limit: '1000',
+    status: $('jobsStatus').value || 'all',
+    sector: $('jobsSector').value || 'all',
+    q: $('jobsSearch').value.trim(),
+  });
+  try {
+    const rows = await api('/api/applications?' + params.toString());
+    renderJobs(rows);
+  } catch (e) {
+    $('jobsSummary').textContent = 'Could not load saved jobs';
+    $('jobsList').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+$('jobsList').addEventListener('toggle', async event => {
+  const detail = event.target;
+  if (!detail.matches('.job-fit') || !detail.open) return;
+  const content = detail.querySelector('.fit-content');
+  content.textContent = 'Comparing the selected resume...';
+  try {
+    const data = await api(`/api/jobs/${encodeURIComponent(detail.dataset.job)}/insights?resume_key=${encodeURIComponent($('resume').value || 'auto')}`);
+    content.innerHTML = `<p><b>Recommended:</b> ${esc(data.recommended_resume)}</p>
+      <p><b>Compared:</b> ${esc(data.compared_resume)}</p>
+      <p><b>Skills in both:</b> ${esc(data.matched.join(', ') || 'No confirmed overlap')}</p>
+      <p><b>Mentioned in posting, not in this resume:</b> ${esc(data.gaps.join(', ') || 'None identified')}</p>
+      <p><b>Experience wording:</b> ${esc(data.experience.join('; ') || 'No explicit experience phrase identified')}</p>
+      <p>${esc(data.note)}</p>${data.analyst_note ? `<p>${esc(data.analyst_note)}</p>` : ''}
+      <p><b>Sponsorship evidence:</b> ${esc(data.visa_notes || 'No evidence recorded.')}</p>
+      <p><b>Ranking reasons:</b> ${esc(data.reasons.filter(reason => !reason.startsWith('family=')).join('; '))}</p>`;
+  } catch (error) { content.textContent = error.message; }
+}, true);
+$('jobsList').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-check-job]');
+  if (!button) return;
+  window.open(button.dataset.jobUrl, '_blank', 'noopener,noreferrer');
+  button.disabled = true;
+  const message = button.nextElementSibling;
+  message.textContent = 'Checking...';
+  try {
+    const result = await api(`/api/jobs/${encodeURIComponent(button.dataset.checkJob)}/check`, {method:'POST'});
+    message.textContent = result.note;
+    if (!document.querySelector('.job-fit[open]')) await loadJobs(true);
+  } catch (error) { message.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+function refreshJobFilters() {
+  document.querySelectorAll('.job-fit[open], .job-progress[open]').forEach(detail => detail.open = false);
+  loadJobs(true);
+}
+$('newJobsOnly').onchange = $('showClosedJobs').onchange = refreshJobFilters;
+$('applicationStageFilter').onchange = () => {
+  $('jobsStatus').value = 'all';
+  if ($('applicationStageFilter').value !== 'saved') $('showClosedJobs').checked = true;
+  refreshJobFilters();
+};
+$('jobsList').addEventListener('submit', async event => {
+  const form = event.target.closest('form[data-progress-job]');
+  if (!form) return;
+  event.preventDefault();
+  const button = form.querySelector('button');
+  const message = form.querySelector('[role="status"]');
+  const fields = new FormData(form);
+  button.disabled = true;
+  try {
+    await api(`/api/jobs/${encodeURIComponent(form.dataset.progressJob)}/progress`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({stage:fields.get('stage'), notes:fields.get('notes'), followup:fields.get('followup') || null})});
+    message.textContent = 'Saved';
+    form.closest('details').querySelector('summary').textContent = 'Application: ' + fields.get('stage');
+  } catch(error) {message.textContent = error.message;}
+  finally {button.disabled = false;}
+});
+
+async function loadWorkbooks() {
+  if (workbooksLoaded) return;
+  workbooksLoaded = true;
+  try {
+    renderWorkbookLinks(await api('/api/workbooks'));
+  } catch (e) {
+    $('workbooks').innerHTML = '<span class="sub">Excel links are unavailable right now.</span>';
+  }
+}
+
+function renderPending(p) {
+  if (!p) {
+    pendingKey = null;
+    $('pendingBody').style.display = 'none';
+    $('pendingEmpty').style.display = '';
+    return;
+  }
+  if (p.key === pendingKey) return;      // already rendered
+  pendingKey = p.key;
+  busy = false;
+
+  $('pendingEmpty').style.display = 'none';
+  $('pendingBody').style.display = '';
+  $('pTitle').textContent = p.title;
+  const visa = p.visa_sponsorship || 'unknown';
+  const visaText = {
+    offered: 'visa sponsorship mentioned',
+    likely: 'sponsor evidence',
+    not_offered: 'no sponsorship in posting',
+    unknown: 'visa unknown',
+  }[visa] || 'visa unknown';
+  $('pMeta').innerHTML =
+    `${p.company} · ${p.location || 'location n/a'} · match ${p.score.toFixed(2)} ` +
+    `<span class="visa ${esc(visa)}" title="${esc(p.visa_notes || '')}">${visaText}</span>` +
+    ` · <a href="${p.url}" target="_blank" rel="noreferrer">open posting ↗</a>` +
+    (p.screenshot ? ` · <a class="shot" target="_blank" rel="noreferrer"
+        href="/api/screenshot?path=${encodeURIComponent(p.screenshot)}">screenshot ↗</a>` : '');
+  if (p.resume_name) {
+    $('pMeta').innerHTML += `<div class="resume-note">Resume uploaded: ${esc(p.resume_name)}</div>`;
+  }
+
+  $('pWarn').innerHTML = (p.unanswered && p.unanswered.length)
+    ? `<div class="warnbox"><b>${p.unanswered.length} field(s) left blank</b> — no profile
+       answer matched. Check the browser window before submitting:<br>
+       ${p.unanswered.slice(0, 8).map(u => '· ' + u).join('<br>')}</div>`
+    : '';
+
+  // Work-auth and EEO answers are highlighted: they're the ones worth reading.
+  $('pFields').innerHTML = (p.fields || []).map(f => {
+    const flag = /^(work_auth|eeo)/.test(f.source) ? ' class="flag"' : '';
+    return `<tr${flag}><td class="k">${esc(f.label)}</td><td class="v">${esc(f.value)}</td></tr>`;
+  }).join('');
+
+  $('pNote').textContent = p.note || '';
+  $('submitBtn').disabled = $('skipBtn').disabled = false;
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function renderLog(log) {
+  if (log.length === logLen) return;
+  const el = $('log');
+  if (log.length < logLen) { el.innerHTML = ''; logLen = 0; }
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  for (const e of log.slice(logLen)) {
+    const d = document.createElement('div');
+    d.className = 'l-' + e.level;
+    d.textContent = e.message;
+    el.appendChild(d);
+  }
+  logLen = log.length;
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+async function poll() {
+  try {
+    const s = await api('/api/state');
+    if (!sourcesLoaded) {
+      sourcesLoaded = true;
+      api('/api/sources').then(renderSources).catch(() => { sourcesLoaded = false; });
+    }
+
+    $('phase').textContent = PHASES[s.phase] || s.phase;
+    $('current').textContent = s.current_company
+      ? '· ' + s.current_company + (s.stopping ? ' (stopping…)' : '') : '';
+
+    const dot = $('dot');
+    dot.className = 'dot' + (s.phase === 'awaiting' ? ' wait'
+      : s.phase === 'error' ? ' err' : s.running ? ' run' : '');
+
+    const pct = s.company_total ? (s.company_index / s.company_total) * 100 : 0;
+    $('bar').style.width = pct + '%';
+    $('progress').textContent = `${s.company_index} / ${s.company_total}`;
+
+    renderTally(s.tally, s.counts);
+    renderProfile(s.profile, s.counts, s.visa_counts);
+    renderLog(s.log || []);
+    renderPending(s.pending);
+    loadWorkbooks();
+    loadJobs(s.running || s.phase === 'done');
+
+    $('start').disabled = s.running;
+    $('stop').disabled = !s.running;
+    if (s.error) $('phase').textContent = 'Error';
+  } catch (e) {
+    $('phase').textContent = 'Server unreachable';
+    $('dot').className = 'dot err';
+  }
+}
+
+$('start').onclick = async () => {
+  $('start').disabled = true;
+  try {
+    await api('/api/start', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        company: $('company').value.trim(),
+        role_family: $('role').value || '',
+        max_jobs_per_company: +$('perco').value,
+        dry_run: $('dry').checked,
+        resume_key: $('resume').value || 'auto',
+      }),
+    });
+    logLen = 0; $('log').innerHTML = '';
+  } catch (e) {
+    alert('Could not start: ' + e.message);
+    $('start').disabled = false;
+  }
+  poll();
+};
+
+$('stop').onclick = () => api('/api/stop', {method: 'POST'}).then(poll);
+
+$('uploadResume').onclick = async () => {
+  const file = $('resumeFile').files[0];
+  if (!file) {
+    alert('Choose a PDF resume first.');
+    return;
+  }
+  if ($('uploadRole').value === 'custom' && !$('resumeLabel').value.trim()) {
+    alert('Add a label for a custom resume.');
+    return;
+  }
+  const body = new FormData();
+  body.append('file', file);
+  body.append('label', $('resumeLabel').value.trim());
+  body.append('role_key', $('uploadRole').value);
+  $('uploadResume').disabled = true;
+  try {
+    await api('/api/resumes', {method: 'POST', body});
+    $('resumeFile').value = '';
+    $('resumeLabel').value = '';
+    controlsLoaded = false;
+    await poll();
+  } catch (e) {
+    alert('Could not save resume: ' + e.message);
+  } finally {
+    $('uploadResume').disabled = false;
+  }
+};
+
+$('resumeList').onclick = async (e) => {
+  const key = e.target && e.target.dataset && e.target.dataset.removeResume;
+  if (!key) return;
+  if (!confirm('Remove this resume from Jobapplier? The original PDF file is not deleted.')) return;
+  try {
+    await api('/api/resumes', {
+      method: 'DELETE',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({key}),
+    });
+    controlsLoaded = false;
+    await poll();
+  } catch (err) {
+    alert('Could not remove resume: ' + err.message);
+  }
+};
+
+async function decide(action) {
+  if (!pendingKey || busy) return;
+  busy = true;
+  $('submitBtn').disabled = $('skipBtn').disabled = true;
+  try {
+    await api('/api/decision', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({key: pendingKey, action}),
+    });
+    pendingKey = null;
+    $('pendingBody').style.display = 'none';
+    $('pendingEmpty').style.display = '';
+  } catch (e) {
+    alert(e.message);
+    busy = false;
+    $('submitBtn').disabled = $('skipBtn').disabled = false;
+  }
+  poll();
+}
+
+$('submitBtn').onclick = () => decide('submit');
+$('skipBtn').onclick = () => decide('skip');
+$('jobsStatus').onchange = () => { if ($('jobsStatus').value === 'stale') $('showClosedJobs').checked = true; refreshJobFilters(); };
+$('jobsSector').onchange = refreshJobFilters;
+$('jobsSearch').oninput = () => { clearTimeout($('jobsSearch')._t); $('jobsSearch')._t = setTimeout(refreshJobFilters, 180); };
+for (const id of ['role', 'resume', 'company', 'perco', 'dry']) {
+  $(id).addEventListener(id === 'company' ? 'input' : 'change', updateRunSummary);
+}
+
+poll();
+setInterval(poll, 1200);
+</script>
+</body>
+</html>

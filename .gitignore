@@ -1,0 +1,33 @@
+# Secrets - never commit
+secrets.json
+.env
+*.pem
+*.key
+
+# Browser profiles hold live session cookies for every portal you log into
+.browser-profile/
+.migratemate-browser-profile/
+
+# Runtime data: tracker DB, screenshots of filled forms with personal data
+data/*
+!data/.gitkeep
+!data/atlanta_opt_h1b_companies.csv
+
+# Generated exports, resumes, logs, and temporary browser artifacts
+output/
+outputs/
+tmp/
+*.log
+.pytest_cache/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Personal documents and the filled-in answer bank
+profile/*.pdf
+profile/*.docx
+profile/profile.json
+!profile/profile.example.json
