@@ -1,4 +1,21 @@
-# Jobapplier
+# Jops
+
+## Application desk
+
+After [setup](#setup), run `./web.sh` and open http://127.0.0.1:8765.
+
+| View | What it shows |
+| --- | --- |
+| OPT welcome | Saved openings with affirmative OPT wording, ranked by fit. Check the excerpt against the listing and confirm STEM extension support separately. |
+| Found today | Roles first discovered today in the local time zone. |
+| Follow-ups due | Overdue and today's reminders, oldest first, excluding offers and rejections. Set or clear the date under Application. |
+
+Select a view again to return to the queue. Counts cover the entire tracker.
+Open **Compare résumés & prepare for interview** to compare keyword coverage
+across local PDFs and download a text brief. Ties favor the role-specific
+résumé. Coverage measures word overlap only. Review the actual requirements
+and select the desired résumé in Run Options before filling forms. The
+comparison does not change the automatic upload choice.
 
 Finds live US software and data roles across configured company and job-board sources, fills the
 application forms from your profile, and **stops at the Submit button** so you

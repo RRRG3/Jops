@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-from datetime import date
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,6 +26,8 @@ from .cli import load_cfg, load_profile
 from .connectors import job_sites
 from .db import Tracker
 from .runner import Runner
+from .work_authorization import opt_fit
+from .insights import rank_resumes
 from .insights import apply_discovery_fallback, compare_resume, check_posting, eligibility_notes
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -433,6 +435,45 @@ def applications(limit: int = 1000, status: str = "all", q: str = "", sector: st
         return items[:limit]
 
 
+@app.get("/api/desk")
+def desk():
+    with Tracker(cfg["storage"]["db"]) as tracker:
+        return prioritize(tracker.all_jobs(), date.today())
+
+
+def found_today(value, today):
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone().date() == today
+    except (AttributeError, ValueError):
+        return False
+
+
+def prioritize(rows, today):
+    result = {"opt": [], "due": [], "recent": []}
+    for row in rows:
+        stage = row["application_stage"] or ("applied" if row["status"] == "submitted" else "saved")
+        due = (row["followup_at"] or "")[:10]
+        pending = due and due <= today.isoformat() and stage not in ("offer", "rejected")
+        saved = (stage == "saved" and row["status"] == "queued" and row["availability"] != "closed")
+        if not (pending or saved):
+            continue
+        status, evidence = opt_fit(row["title"] + " " + (row["description"] or ""))
+        item = {k: row[k] for k in ("key", "company", "title", "url", "location", "score",
+                "status", "availability", "availability_note", "followup_at", "application_notes",
+                "posted_at", "discovered_at", "last_seen_at", "last_checked_at", "applied_at",
+                "visa_sponsorship", "visa_notes")}
+        item.update(application_stage=stage, opt_fit=status, opt_evidence=evidence,
+                    sector=_job_sector(row), role_family=_job_family(row))
+        if pending:
+            result["due"].append(item)
+        if saved and status == "confirmed":
+            result["opt"].append(item)
+        if saved and status != "excluded" and found_today(row["discovered_at"], today):
+            result["recent"].append(item)
+    result["due"].sort(key=lambda item: item["followup_at"])
+    return result
+
+
 @app.get("/api/jobs/{key}/insights")
 def job_insights(key: str, resume_key: str = "auto"):
     with Tracker(cfg["storage"]["db"]) as tracker:
@@ -444,13 +485,19 @@ def job_insights(key: str, resume_key: str = "auto"):
         resumes = docs.get("resumes", {})
         recommended = resumes.get(family) or docs.get("resume", "")
         selected = recommended if resume_key == "auto" else docs.get("resume", "") if resume_key == "default" else resumes.get(resume_key)
+        ranking = rank_resumes(job["description"] or "", [recommended, docs.get("resume"), *resumes.values()])
+        if ranking and ranking[0]["matched"]:
+            recommended = ranking[0]["path"]
+            if resume_key == "auto":
+                selected = recommended
         if not selected:
             raise HTTPException(400, "Resume not available")
         comparison = compare_resume(job["description"] or "", selected)
-        return {**comparison, "recommended_resume": Path(recommended).name,
+        return {**comparison, "ranking": [{k: v for k, v in entry.items() if k != "path"} for entry in ranking],
+                "recommended_resume": Path(recommended).name,
                 "compared_resume": Path(selected).name, "reasons": json.loads(job["reasons"] or "[]"),
                 "visa_sponsorship": job["visa_sponsorship"], "visa_notes": job["visa_notes"],
-                "analyst_note": "This data-engineering resume does not establish BI/reporting experience." if family == "data_analyst" else ""}
+                "analyst_note": "Check that your résumé demonstrates reporting or BI work." if family == "data_analyst" else ""}
 
 
 class ProgressRequest(BaseModel):

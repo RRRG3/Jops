@@ -116,3 +116,12 @@ def apply_discovery_fallback(availability, note, last_seen_at, now=None):
         f"Still present in the latest dashboard discovery ({seen.astimezone().strftime('%-m/%-d/%Y')}). "
         "The career site blocks direct automated checks.",
     )
+
+
+def rank_resumes(description, paths):
+    """Break ties by original preference, with the family resume first."""
+    ranked = []
+    for path in dict.fromkeys(str(p) for p in paths if p):
+        result = compare_resume(description, path)
+        ranked.append(dict(result, path=path, name=Path(path).name))
+    return sorted(ranked, key=lambda r: -len(r["matched"]))

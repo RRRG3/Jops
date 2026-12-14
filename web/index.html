@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jobapplier</title>
+<title>Jops · Application desk</title>
 <style>
   :root{
     --bg:#0e1116; --panel:#161b22; --panel2:#1c232d; --line:#2a3441;
@@ -194,12 +194,22 @@
   .actions button{flex:1;padding:11px}
   .note{color:var(--dim);font-size:11.5px;padding:0 16px 14px}
   a.shot{color:var(--accent);font-size:12px;text-decoration:none}
+
+  .desk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px}
+  .desk button{text-align:left;padding:12px;background:var(--bg);font-size:13px}
+  .desk b{display:block;font-size:25px;color:#75dfc1;font-variant-numeric:tabular-nums}
+  .desk button[aria-pressed=true]{background:#143434;border-color:#5bc7af}
+  .proof{border-left:3px solid #5bc7af;background:#122c2d;padding:8px 12px;margin:10px 0;overflow-wrap:anywhere}
+  .compare{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+  .compare meter{display:block;width:100%;height:14px}
+  .job-row>div{min-width:0}
+  @media(max-width:550px){.desk{padding:8px;gap:5px}.desk button{padding:6px;font-size:11px}}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>Jobapplier</h1>
+  <h1>Jops</h1>
   <span class="sub">SWE, SDE-1, data, analytics, AI · US roles · visa-aware</span>
   <span class="grow"></span>
   <button id="start" class="primary">Start</button>
@@ -279,9 +289,15 @@
 
     <details class="card" open>
       <summary>
-        <span>Saved Companies & Jobs</span>
+        <span>Application desk</span>
         <span class="results-count" id="jobsSummary">Loading saved jobs...</span>
       </summary>
+      <div class="desk">
+        <button data-view="opt" aria-pressed="false"><b>–</b>OPT welcome</button>
+        <button data-view="recent" aria-pressed="false"><b>–</b>Found today</button>
+        <button data-view="due" aria-pressed="false"><b>–</b>Follow-ups due</button>
+      </div>
+      <div id="deskNote" class="sub" style="padding:0 16px 12px" role="status"></div>
       <div class="results-controls">
         <div>
           <label for="jobsSearch">Search</label>
@@ -304,11 +320,6 @@
             <option value="all">All sectors</option>
           </select>
         </div>
-      </div>
-      <div class="board-update">
-        <span>Daily refresh active</span>
-        <b>New roles are added to this board once per day.</b>
-        <em>Applications are not submitted automatically.</em>
       </div>
       <div class="workbooks" id="workbooks"></div>
       <div class="freshness-options">
@@ -696,6 +707,19 @@ function displayDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
 }
+let deskView = '', requestId = 0;
+const views = {opt:'Posting mentions OPT acceptance. Verify individual requirements before applying.', recent:'Saved roles discovered today, sorted by match score.', due:'Due today or overdue, oldest first. Update the date under Application after following up.'};
+function selectView(view) {
+  deskView = view;
+  $('jobsStatus').value = view === 'due' ? 'all' : 'queued';
+  $('jobsSector').value = 'all';
+  $('jobsSearch').value = '';
+  $('newJobsOnly').checked = false;
+  $('showClosedJobs').checked = view === 'due';
+  $('applicationStageFilter').value = 'all';
+  refreshJobFilters();
+}
+document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => selectView(deskView === btn.dataset.view ? '' : btn.dataset.view));
 function renderJobs(rows) {
   rows = rows.filter(job => ($('showClosedJobs').checked || (job.availability !== 'closed' && job.status !== 'stale')) &&
     ($('applicationStageFilter').value === 'all' || job.application_stage === $('applicationStageFilter').value) &&
@@ -712,7 +736,7 @@ function renderJobs(rows) {
     const sector = job.sector || 'Other';
     return `<div class="job-row">
       <div>
-        <a href="${esc(job.url)}" target="_blank" rel="noreferrer">${esc(job.company)} - ${esc(job.title)}</a>
+        <a href="${esc(safeWorkbookUrl(job.url))}" target="_blank" rel="noreferrer">${esc(job.company)} - ${esc(job.title)}</a>
         <div class="job-line">${esc(job.location || 'Location not listed')} · <span title="Sorting score, not a probability of selection">Ranking score ${Number(job.score || 0).toFixed(2)}</span></div>
         <div class="job-tags">
           <span class="pill status-${esc(job.status)}">${esc(statusLabel(job.status))}</span>
@@ -725,7 +749,8 @@ function renderJobs(rows) {
           Last seen in discovery: ${esc(displayDate(job.last_seen_at))} · Link checked: ${esc(displayDate(job.last_checked_at))}
           <br>${esc(job.availability_note || 'Link not checked yet.')}</div>
         ${(job.eligibility_notes || []).map(note => `<p class="warnbox">${esc(note)}</p>`).join('')}
-        <details class="job-fit" data-job="${esc(job.key)}"><summary>Why this matches &amp; resume choice</summary><div class="fit-content"></div></details>
+        ${job.opt_evidence ? `<div class="proof">OPT · ${esc(job.opt_fit)} — ${esc(job.opt_evidence)}</div>` : ''}
+        <details class="job-fit" data-job="${esc(job.key)}"><summary>Compare résumés &amp; prepare for interview</summary><div class="fit-content"></div></details>
         <details class="job-progress"><summary>Application: ${esc(statusLabel(job.application_stage))}${job.followup_at ? ` · Follow up ${esc(job.followup_at)}` : ''}</summary>
           <form class="progress-form" data-progress-job="${esc(job.key)}">
             <label>Stage<select name="stage">${['saved','applied','interview','offer','rejected'].map(stage => `<option value="${stage}" ${stage === job.application_stage ? 'selected' : ''}>${stage[0].toUpperCase()+stage.slice(1)}</option>`).join('')}</select></label>
@@ -737,7 +762,7 @@ function renderJobs(rows) {
         </details>
       </div>
       <div class="job-tools">
-        <button data-check-job="${esc(job.key)}" data-job-url="${esc(job.url)}">Check listing</button><span role="status"></span></div>
+        <button data-check-job="${esc(job.key)}" data-job-url="${esc(safeWorkbookUrl(job.url))}">Check listing</button><span role="status"></span></div>
     </div>`;
   }).join('');
 }
@@ -755,7 +780,17 @@ async function loadJobs(force) {
     q: $('jobsSearch').value.trim(),
   });
   try {
-    const rows = await api('/api/applications?' + params.toString());
+    const id = ++requestId;
+    const [desk, saved] = await Promise.all([api('/api/desk'), deskView ? null : api('/api/applications?' + params.toString())]);
+    if (id !== requestId || document.querySelector('.job-fit[open], .job-progress[open]')) return;
+    document.querySelectorAll('[data-view]').forEach(btn => {
+      btn.querySelector('b').textContent = desk[btn.dataset.view].length;
+      btn.setAttribute('aria-pressed', String(deskView === btn.dataset.view));
+    });
+    $('deskNote').textContent = deskView ? views[deskView] + ' Click the selected view again to reset.' : 'Choose a view above to focus the list. Counts cover the whole tracker.';
+    let rows = saved || desk[deskView].filter(row =>
+      (params.get('sector') === 'all' || params.get('sector') === row.sector) &&
+      [row.company,row.title,row.location,row.sector].join(' ').toLowerCase().includes(params.get('q').toLowerCase()));
     renderJobs(rows);
   } catch (e) {
     $('jobsSummary').textContent = 'Could not load saved jobs';
@@ -770,7 +805,17 @@ $('jobsList').addEventListener('toggle', async event => {
   content.textContent = 'Comparing the selected resume...';
   try {
     const data = await api(`/api/jobs/${encodeURIComponent(detail.dataset.job)}/insights?resume_key=${encodeURIComponent($('resume').value || 'auto')}`);
-    content.innerHTML = `<p><b>Recommended:</b> ${esc(data.recommended_resume)}</p>
+    const prompts = data.matched.slice(0,3).map(skill => `How did you use ${skill} in a project? Explain a trade-off, how you tested it and what changed.`);
+    if (data.gaps.length) prompts.push(`How would you approach a task involving ${data.gaps[0]}? Identify transferable experience and what you would need to learn.`);
+    const brief = [detail.closest('.job-row').querySelector('a').textContent, detail.closest('.job-row').querySelector('a').href,
+      'Compared résumé — ' + data.compared_resume, data.note, 'Shared keywords — ' + (data.matched.join(', ') || 'None identified'),
+      'Check before applying — ' + (data.gaps.join(', ') || 'No additional keywords identified'), ...prompts].join('\n\n');
+    content.innerHTML = `${data.ranking.map(r => {
+      const total = r.matched.length + r.gaps.length;
+      return `<div class="compare"><strong>${esc(r.name)}</strong> · ${total ? r.matched.length + '/' + total + ' posting keywords' : esc(r.note.startsWith('Keyword') ? 'No comparable keywords' : r.note)}
+      ${total ? `<meter aria-label="Shared keywords" max="${total}" value="${r.matched.length}"></meter>${esc(r.matched.join(' · '))}` : ''}</div>`;
+    }).join('')}
+      <p><b>Suggested for review:</b> ${esc(data.recommended_resume)}</p>
       <p><b>Compared:</b> ${esc(data.compared_resume)}</p>
       <p><b>Skills in both:</b> ${esc(data.matched.join(', ') || 'No confirmed overlap')}</p>
       <p><b>Mentioned in posting, not in this resume:</b> ${esc(data.gaps.join(', ') || 'None identified')}</p>
@@ -778,6 +823,14 @@ $('jobsList').addEventListener('toggle', async event => {
       <p>${esc(data.note)}</p>${data.analyst_note ? `<p>${esc(data.analyst_note)}</p>` : ''}
       <p><b>Sponsorship evidence:</b> ${esc(data.visa_notes || 'No evidence recorded.')}</p>
       <p><b>Ranking reasons:</b> ${esc(data.reasons.filter(reason => !reason.startsWith('family=')).join('; '))}</p>`;
+    content.innerHTML += prompts.map(q => '<p>' + esc(q) + '</p>').join('') + '<button type="button">Download prep notes</button>';
+    content.querySelector('button').onclick = () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([brief], {type:'text/plain'}));
+      link.download = 'interview-prep.txt';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
   } catch (error) { content.textContent = error.message; }
 }, true);
 $('jobsList').addEventListener('click', async event => {
@@ -800,6 +853,7 @@ function refreshJobFilters() {
 }
 $('newJobsOnly').onchange = $('showClosedJobs').onchange = refreshJobFilters;
 $('applicationStageFilter').onchange = () => {
+  deskView = '';
   $('jobsStatus').value = 'all';
   if ($('applicationStageFilter').value !== 'saved') $('showClosedJobs').checked = true;
   refreshJobFilters();
@@ -1025,7 +1079,7 @@ async function decide(action) {
 
 $('submitBtn').onclick = () => decide('submit');
 $('skipBtn').onclick = () => decide('skip');
-$('jobsStatus').onchange = () => { if ($('jobsStatus').value === 'stale') $('showClosedJobs').checked = true; refreshJobFilters(); };
+$('jobsStatus').onchange = () => { deskView = ''; if ($('jobsStatus').value === 'stale') $('showClosedJobs').checked = true; refreshJobFilters(); };
 $('jobsSector').onchange = refreshJobFilters;
 $('jobsSearch').oninput = () => { clearTimeout($('jobsSearch')._t); $('jobsSearch')._t = setTimeout(refreshJobFilters, 180); };
 for (const id of ['role', 'resume', 'company', 'perco', 'dry']) {
