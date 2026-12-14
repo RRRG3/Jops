@@ -1,200 +1,90 @@
 # Jops
 
-## Application desk
-
-After [setup](#setup), run `./web.sh` and open http://127.0.0.1:8765.
-
-| View | What it shows |
-| --- | --- |
-| OPT welcome | Saved openings with affirmative OPT wording, ranked by fit. Check the excerpt against the listing and confirm STEM extension support separately. |
-| Found today | Roles first discovered today in the local time zone. |
-| Follow-ups due | Overdue and today's reminders, oldest first, excluding offers and rejections. Set or clear the date under Application. |
-
-Select a view again to return to the queue. Counts cover the entire tracker.
-Open **Compare résumés & prepare for interview** to compare keyword coverage
-across local PDFs and download a text brief. Ties favor the role-specific
-résumé. Coverage measures word overlap only. Review the actual requirements
-and select the desired résumé in Run Options before filling forms. The
-comparison does not change the automatic upload choice.
-
-Finds live US software and data roles across configured company and job-board sources, fills the
-application forms from your profile, and **stops at the Submit button** so you
-approve each one.
-
-Nothing is ever submitted without an explicit click.
-
----
+Jops is a local job search and application tracker for U.S. software, data, and AI roles. It checks configured company career sites and job boards, highlights postings that welcome F-1 OPT or STEM OPT applicants, and exports clickable Excel workbooks. The application desk brings your shortlist, résumé comparisons, and follow-ups into one place.
 
 ## Quick start
 
-```bash
-./web.sh                      # → http://127.0.0.1:8765, then press Start
-```
-
-The run walks companies **one at a time**. For each matching role it opens the
-form, fills what it can, and parks — the browser window stays open and the UI
-shows every answer it entered. You press **Submit application** or **Skip**, and
-only then does it move on.
-
-CLI equivalent, if you prefer it:
+From a terminal with Python 3 and Git installed, run the following on macOS or Linux. If you already have the repo, start with the virtual environment step.
 
 ```bash
-./run.sh resolve      # detect which ATS backs each company (cached)
-./run.sh discover     # pull live postings, score, queue them
-./run.sh queue        # see what's waiting
-./run.sh prep         # fill forms, stop before Submit
-./run.sh review       # approve submissions one by one
-./run.sh status       # pipeline counts
-./run.sh export       # everything to CSV
-./run.sh manual       # portals with no API: pre-filtered search links
+git clone https://github.com/RRRG3/Jops.git
+cd Jops
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp profile/profile.example.json profile/profile.json
 ```
 
----
-
-## How it works
-
-```
-resources/companies_seed.json + data/atlanta_opt_h1b_companies.csv
-        │
-        ▼
-  companies.py     load configured companies + career portal URLs
-        │
-        ▼
-  ats.py           which ATS backs each portal?
-        │            1. URL pattern    (already an ATS host)
-        │            2. page sniff     (ATS link inside the HTML)
-        │            3. slug probe     (ask vendor APIs by company name)
-        │            4. overrides      (Amazon, Microsoft, Google, Meta, Apple)
-        ▼
-  connectors/      pull live postings from public job-board APIs
-        │          greenhouse · lever · ashby · smartrecruiters · workday · amazon
-        ▼
-  match.py         score against your resume + preferences, US-only
-        │
-        ▼
-  db.py            SQLite tracker — status per job, survives re-runs
-        │
-        ▼
-  fill.py          Playwright: open form, resolve every field, upload resume
-        │          ── STOPS HERE ──
-        ▼
-  review.py        the only code that clicks Submit, and only after you approve
-```
-
-### Where the answers come from
-
-`profile/profile.json` is the answer bank. `answers.py` maps arbitrary form
-labels onto it with ~50 ordered regex rules, so "Are you legally authorized to
-work in the United States?" and "Do you have the right to work in the US?" both
-resolve to the same value.
-
-Anything no rule matches is left **blank** and reported as unanswered rather
-than guessed at. Fields still marked `TODO_CONFIRM` are never written to a form.
-
----
-
-## What it will and won't do
-
-**Handles:**
-- Forms embedded in iframes (Stripe serves a Greenhouse embed — the filler
-  finds the frame with the most fields and works inside it)
-- Radio groups, native selects, file uploads, fuzzy option matching
-  ("Yes" → "Yes, I am legally authorized")
-- Portal login/signup using `secrets.json`, with the session saved in
-  `.browser-profile/` so you only log in once per company
-
-**Won't:**
-- **Solve CAPTCHAs.** Most major boards use reCAPTCHA. The filler detects one
-  and says so; you solve it in the open browser window before approving.
-- Guarantee every portal works. Some sites require login or offer no public
-  connector; the refresh report marks these sources unverified.
-- Submit anything on its own.
-
----
-
-## Setup
-
-```bash
-python3.10 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/playwright install chromium
-cp secrets.example.json secrets.json     # portal signup credentials
-cp profile/profile.example.json profile/profile.json   # your answer bank
-cp /path/to/your_resume.pdf profile/
-```
-
-The company seed and Atlanta company reference list are versioned with the
-code. If you have the original company spreadsheet, set `sources.companies_xlsx`
-in `config.yaml` to its path and run `./run.sh resolve --refresh`.
-
-## Daily job refresh
-
-Run this from the project root after setup:
+Edit `profile/profile.json` with your own details, skills, and work authorization. For résumé comparison, place a PDF in `profile/` and set `documents.resume` to its path, such as `profile/resume.pdf`. You can upload additional PDFs under **Manage Resumes**.
 
 ```bash
 ./scripts/refresh_jobs_and_workbooks.sh
+./web.sh
 ```
 
-The script discovers jobs, checks existing listings, updates the tracker and
-three CSV exports, builds four clickable Excel workbooks, and records source
-coverage. New jobs require posting-specific evidence that F-1 OPT or STEM OPT
-candidates are accepted. H-1B sponsorship is not required. MigrateMate is
-excluded. The refresh does **not** submit applications. Inaccessible sources
-remain unverified; a failed fetch is not evidence that a job closed.
+Open the [local application desk](http://127.0.0.1:8765) after starting the server. The first refresh builds the tracker and exports using the company list bundled with the repo.
 
-To schedule it locally each day, add a cron entry with your actual checkout
-path (for example, with `crontab -e`):
+## Application desk
+
+| View | What it shows |
+| --- | --- |
+| **OPT welcome** | Saved roles with affirmative OPT wording, ordered by match score. Each card shows the supporting excerpt. Check the employer’s STEM OPT extension policy separately. |
+| **Found today** | Roles first discovered today in your local time zone. |
+| **Follow-ups due** | Reminders due today or earlier, oldest first. Set or clear the date under **Application**, where you can also update your stage and notes. |
+
+Open **Compare résumés & prepare for interview** on a job card to review skills mentioned in the posting, compare keyword coverage across your saved PDFs, and download practice prompts. Ties favor the role-specific résumé. Read the posting to distinguish required skills from preferred ones, then select the résumé you want to upload under **Run Options**.
+
+## Job refresh and exports
+
+`./scripts/refresh_jobs_and_workbooks.sh` checks configured sources, updates the SQLite tracker, and checks saved listings for closures and explicit eligibility restrictions. New jobs need posting-specific evidence that the employer accepts F-1 OPT or STEM OPT applicants. H-1B sponsorship is optional. Job-board branding and generic work authorization language are insufficient evidence. The default filters target U.S. roles with up to four years of required experience and exclude roles that explicitly require U.S. citizenship. MigrateMate is excluded.
+
+The refresh writes `current_matches.csv`, `all_tracked_jobs.csv`, and `manual_portals.csv` under `data/`. The [export directory](#export-directory) contains the workbooks and dated source coverage reports. The refresh only updates discovery, tracking, and exports.
+
+### Export directory
+
+Files are written to `outputs/01a062f0-4464-75f0-9a5e-de60e492a9a1/`.
+
+| File | Contents |
+| --- | --- |
+| `current_matches_clickable.xlsx` | The current queue, with OPT evidence where available |
+| `all_tracked_jobs_clickable.xlsx` | Active and historical listings with tracker status |
+| `manual_portals_clickable.xlsx` | Search links for portals you can check directly |
+| `atlanta_opt_h1b_companies_clickable.xlsx` | Atlanta employer reference list and careers links |
+| `source_coverage_YYYY-MM-DD.json` | Source check results, new matches, and confirmed closures for that refresh |
+
+The workbooks group rows into an **All** sheet and sector tabs. Job hyperlinks open the posting when a listing URL is available. The coverage report distinguishes sources that returned results from sources whose listings could not be verified. Access errors and incomplete search results leave a listing’s closure status unverified.
+
+### Schedule a local refresh
+
+For a daily run at 7 a.m. in the scheduler’s local time zone, edit your crontab and replace the path with your actual checkout path.
 
 ```cron
-0 7 * * * cd /absolute/path/to/Jobapplier && ./scripts/refresh_jobs_and_workbooks.sh >> data/refresh.log 2>&1
+0 7 * * * cd "/absolute/path/to/Jops" && ./scripts/refresh_jobs_and_workbooks.sh >> data/refresh.log 2>&1
 ```
 
-The existing Codex automation is managed in the app and is not stored in this
-repository. A GitHub repository by itself does not run the scheduler or retain
-the local SQLite tracker between runs.
+Scheduling is managed outside this repository, through a local scheduler such as cron or a Codex automation.
 
-### Before your first real submit
+## Prepare and review applications
 
-Open `profile/profile.json` and replace every `TODO_CONFIRM`:
+For browser-assisted form filling, install Chromium once with `.venv/bin/playwright install chromium`. For portals that use saved signup credentials, copy `secrets.example.json` to `secrets.json` and fill in your credentials locally.
 
-| Field | Why it matters |
-|---|---|
-| `address.street` | Asked on most long-form applications |
-| `links.github` | Asked on nearly every engineering application |
-| `education[].gpa` | Required by some new-grad forms |
-| `preferences.earliest_start_date` | Common screening question |
-| `preferences.desired_salary_number` | Some forms reject a non-numeric answer |
-| `work_authorization.*` | Asked on every application; get this exactly right |
+Review the example values and any `TODO_CONFIRM` fields in your profile before preparing applications, especially work authorization, sponsorship, education, and start date. Unresolved fields are left blank for manual review. In the dashboard, configure **Run Options** and select **Start**. Jops prepares applications one at a time and pauses for your review. Check the populated answers and uploaded file, then choose **Submit application** or **Skip**. Submission requires explicit approval.
 
-Check `work_authorization` carefully — it is the most consequential block in
-the file. "Authorized to work now" and "will need sponsorship in future" can
-both be true at once; forms ask them as separate questions, so set each on its
-own terms. A wrong answer here is attached to your name permanently.
+## CLI reference
 
-`voluntary_self_id` defaults to declining every EEO question. Declining is
-always valid and never disadvantages an application; change it only if you
-want to self-identify.
+| Command | Purpose |
+| --- | --- |
+| `./run.sh discover` | Retrieve and rank listings |
+| `./run.sh queue` | View queued jobs |
+| `./run.sh prep --limit 1` | Prepare a single application for review |
+| `./run.sh review --dry-run` | Walk through review without submitting |
+| `./run.sh status` | View tracker counts and recent activity |
+| `./run.sh manual` | Generate filtered search links for manual portals |
+| `./run.sh export --out data/applications.csv` | Export tracked jobs to CSV |
 
----
+## Configuration and local data
 
-## Configuration
+Edit `config.yaml` to configure role families, title exclusions, locations, experience limits, ranking, and job boards. Jops ships with a company seed list and a supplemental Atlanta reference CSV. To use your own company spreadsheet, set `sources.companies_xlsx` and run `./run.sh resolve --refresh`.
 
-`config.yaml` controls discovery and ranking:
+The dashboard binds to loopback. Credentials, your local profile and résumés, browser sessions, tracker data, and generated workbooks are ignored by Git. Keep these files local when sharing the repository.
 
-- `role_families` — title keywords per role type, with `must` gates and `boost` terms
-- `title_exclusions` — principal/staff/director/intern etc. are dropped
-- `locations.preferred` — ranked tiers; earlier tiers score higher
-- `locations.exclude_countries` — **hard reject**, so a "Dublin" posting that
-  means Dublin, Ireland never reaches your queue
-- `scoring.min_score` — floor for entering the queue (default 0.35)
-
----
-
-## Security
-
-`secrets.json`, `profile/profile.json`, resumes, browser profiles, runtime
-tracker data, and generated `output/`, `outputs/`, and `tmp/` directories are
-gitignored. The public Atlanta company reference CSV is the only committed
-file under `data/`. The browser profile holds live session cookies, and runtime
-data can include screenshots and application answers. **Do not force-add these
-private files.** The web UI binds to `127.0.0.1` only.
+Run the test suite with `.venv/bin/python -m unittest discover -s tests -q`.
